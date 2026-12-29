@@ -1,0 +1,100 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+base {
+	archivesName = "palette"
+}
+
+def commonDir = file('../../fabric-common')
+def coreDir = file('../../core')
+
+def assembleSources = tasks.register('assembleSources', Sync) {
+	duplicatesStrategy = DuplicatesStrategy.INCLUDE
+	from("${commonDir}/src/client/java") {
+		exclude { FileTreeElement e -> !e.directory && file("src/client/java/${e.relativePath.pathString}").exists() }
+	}
+	from("${coreDir}/src/main/java")
+	from("${commonDir}/src/modmenu/java")
+	from('src/client/java')
+	into layout.buildDirectory.dir('assembled-src/client')
+}
+
+def assembleResources = tasks.register('assembleResources', Sync) {
+	duplicatesStrategy = DuplicatesStrategy.INCLUDE
+	from("${commonDir}/src/client/resources") {
+		exclude { FileTreeElement e -> !e.directory && file("src/client/resources/${e.relativePath.pathString}").exists() }
+	}
+	from('src/client/resources')
+	into layout.buildDirectory.dir('assembled-src/clientResources')
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"palette" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+sourceSets {
+	client {
+		java.srcDirs = [assembleSources]
+		resources.srcDirs = [assembleResources]
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.named('processClientResources') {
+	inputs.property "mixin_compat", project.mixin_compat
+	filesMatching("*.mixins.json") {
+		filter { String line -> line.replace('JAVA_25', project.mixin_compat) }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = Integer.parseInt(project.java_version)
+	it.options.encoding = 'UTF-8'
+	it.options.compilerArgs.addAll(['-Xmaxerrs', '1000'])
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.toVersion(project.java_version)
+	targetCompatibility = JavaVersion.toVersion(project.java_version)
+}
+
+jar {
+	includeEmptyDirs = false
+	eachFile {
+		if (it.path.startsWith('com/terraformersmc/') && it.path.endsWith('.class')) {
+			it.path = 'modmenu_api/' + it.path.replace('.class', '.bin').replace('/', '.')
+		}
+	}
+	from("../../LICENSE") {
+		rename { "${it}_palette" }
+	}
+}
+
+processResources {
+	from("../../palette-curseforge.properties")
+}

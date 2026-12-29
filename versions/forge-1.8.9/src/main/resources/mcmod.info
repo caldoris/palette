@@ -1,0 +1,14 @@
+[
+	{
+		"modid": "palette",
+		"name": "Palette",
+		"description": "A rebuilt, searchable settings menu with grouped options, dropdowns, tooltips, a key bind page with search, and a mod list with links and updates.",
+		"version": "${version}",
+		"mcversion": "1.8.9",
+		"authorList": ["Caldoris"],
+		"credits": "",
+		"logoFile": "assets/palette/icon.png",
+		"screenshots": [],
+		"dependencies": []
+	}
+]
